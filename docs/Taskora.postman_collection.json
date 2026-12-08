@@ -1,0 +1,261 @@
+{
+    "info": {
+        "_postman_id": "b6d9f3a4-2c1e-4d89-9a7f-8f4e2a1b3c5d",
+        "name": "Taskora - Task Management API",
+        "description": "Postman Collection untuk menguji endpoint CRUD, pagination, filter, dan sorting pada Taskora Task Management API (Laravel 13).",
+        "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+    },
+    "variable": [
+        {
+            "key": "base_url",
+            "value": "http://127.0.0.1:8000",
+            "type": "string"
+        },
+        {
+            "key": "task_id",
+            "value": "1",
+            "type": "string"
+        }
+    ],
+    "item": [
+        {
+            "name": "List Tasks",
+            "request": {
+                "method": "GET",
+                "header": [
+                    {
+                        "key": "Accept",
+                        "value": "application/json",
+                        "type": "text"
+                    }
+                ],
+                "url": {
+                    "raw": "{{base_url}}/api/tasks",
+                    "host": [
+                        "{{base_url}}"
+                    ],
+                    "path": [
+                        "api",
+                        "tasks"
+                    ]
+                },
+                "description": "Mengambil daftar task dengan pagination default (10 data per halaman) dan urutan created_at descending."
+            },
+            "response": []
+        },
+        {
+            "name": "List Tasks (Filtered & Paginated)",
+            "request": {
+                "method": "GET",
+                "header": [
+                    {
+                        "key": "Accept",
+                        "value": "application/json",
+                        "type": "text"
+                    }
+                ],
+                "url": {
+                    "raw": "{{base_url}}/api/tasks?per_page=5&status=pending&priority=high&sort_direction=desc",
+                    "host": [
+                        "{{base_url}}"
+                    ],
+                    "path": [
+                        "api",
+                        "tasks"
+                    ],
+                    "query": [
+                        {
+                            "key": "per_page",
+                            "value": "5"
+                        },
+                        {
+                            "key": "status",
+                            "value": "pending"
+                        },
+                        {
+                            "key": "priority",
+                            "value": "high"
+                        },
+                        {
+                            "key": "sort_direction",
+                            "value": "desc"
+                        }
+                    ]
+                },
+                "description": "Mengambil daftar task dengan query parameter pagination, filter status dan priority, serta arah sorting."
+            },
+            "response": []
+        },
+        {
+            "name": "Create Task",
+            "request": {
+                "method": "POST",
+                "header": [
+                    {
+                        "key": "Accept",
+                        "value": "application/json",
+                        "type": "text"
+                    },
+                    {
+                        "key": "Content-Type",
+                        "value": "application/json",
+                        "type": "text"
+                    }
+                ],
+                "body": {
+                    "mode": "raw",
+                    "raw": "{\n    \"title\": \"Menyiapkan dokumentasi API\",\n    \"description\": \"Menulis README dan Postman collection\",\n    \"status\": \"pending\",\n    \"priority\": \"high\",\n    \"due_date\": \"2026-12-31\"\n}",
+                    "options": {
+                        "raw": {
+                            "language": "json"
+                        }
+                    }
+                },
+                "url": {
+                    "raw": "{{base_url}}/api/tasks",
+                    "host": [
+                        "{{base_url}}"
+                    ],
+                    "path": [
+                        "api",
+                        "tasks"
+                    ]
+                },
+                "description": "Membuat task baru. Kepemilikan task ditetapkan oleh server."
+            },
+            "response": []
+        },
+        {
+            "name": "Show Task",
+            "request": {
+                "method": "GET",
+                "header": [
+                    {
+                        "key": "Accept",
+                        "value": "application/json",
+                        "type": "text"
+                    }
+                ],
+                "url": {
+                    "raw": "{{base_url}}/api/tasks/{{task_id}}",
+                    "host": [
+                        "{{base_url}}"
+                    ],
+                    "path": [
+                        "api",
+                        "tasks",
+                        "{{task_id}}"
+                    ]
+                },
+                "description": "Mengambil detail task berdasarkan ID."
+            },
+            "response": []
+        },
+        {
+            "name": "Update Task (PUT)",
+            "request": {
+                "method": "PUT",
+                "header": [
+                    {
+                        "key": "Accept",
+                        "value": "application/json",
+                        "type": "text"
+                    },
+                    {
+                        "key": "Content-Type",
+                        "value": "application/json",
+                        "type": "text"
+                    }
+                ],
+                "body": {
+                    "mode": "raw",
+                    "raw": "{\n    \"title\": \"Menyiapkan dokumentasi API v1\",\n    \"description\": \"Pembaruan dokumentasi endpoint Taskora\",\n    \"status\": \"completed\",\n    \"priority\": \"medium\",\n    \"due_date\": \"2026-12-31\"\n}",
+                    "options": {
+                        "raw": {
+                            "language": "json"
+                        }
+                    }
+                },
+                "url": {
+                    "raw": "{{base_url}}/api/tasks/{{task_id}}",
+                    "host": [
+                        "{{base_url}}"
+                    ],
+                    "path": [
+                        "api",
+                        "tasks",
+                        "{{task_id}}"
+                    ]
+                },
+                "description": "Memperbarui data task berdasarkan ID."
+            },
+            "response": []
+        },
+        {
+            "name": "Partial Update Task (PATCH)",
+            "request": {
+                "method": "PATCH",
+                "header": [
+                    {
+                        "key": "Accept",
+                        "value": "application/json",
+                        "type": "text"
+                    },
+                    {
+                        "key": "Content-Type",
+                        "value": "application/json",
+                        "type": "text"
+                    }
+                ],
+                "body": {
+                    "mode": "raw",
+                    "raw": "{\n    \"status\": \"in_progress\"\n}",
+                    "options": {
+                        "raw": {
+                            "language": "json"
+                        }
+                    }
+                },
+                "url": {
+                    "raw": "{{base_url}}/api/tasks/{{task_id}}",
+                    "host": [
+                        "{{base_url}}"
+                    ],
+                    "path": [
+                        "api",
+                        "tasks",
+                        "{{task_id}}"
+                    ]
+                },
+                "description": "Memperbarui sebagian field task (misalnya status) berdasarkan ID."
+            },
+            "response": []
+        },
+        {
+            "name": "Delete Task",
+            "request": {
+                "method": "DELETE",
+                "header": [
+                    {
+                        "key": "Accept",
+                        "value": "application/json",
+                        "type": "text"
+                    }
+                ],
+                "url": {
+                    "raw": "{{base_url}}/api/tasks/{{task_id}}",
+                    "host": [
+                        "{{base_url}}"
+                    ],
+                    "path": [
+                        "api",
+                        "tasks",
+                        "{{task_id}}"
+                    ]
+                },
+                "description": "Menghapus task berdasarkan ID."
+            },
+            "response": []
+        }
+    ]
+}
