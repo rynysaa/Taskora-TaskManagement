@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class TaskApiTest extends TestCase
@@ -235,5 +236,159 @@ class TaskApiTest extends TestCase
             'user_id' => $serverUser->id,
             'title' => 'Updated Ownership Check',
         ]);
+    }
+
+    public function test_index_defaults_to_10_tasks_per_page_sorted_by_created_at_desc(): void
+    {
+        $user = User::factory()->create();
+
+        for ($i = 1; $i <= 15; $i++) {
+            $task = $user->tasks()->create([
+                'title' => "Task {$i}",
+            ]);
+            $task->forceFill([
+                'created_at' => now()->subMinutes(15 - $i),
+                'updated_at' => now()->subMinutes(15 - $i),
+            ])->saveQuietly();
+        }
+
+        $response = $this->getJson('/api/tasks');
+
+        $response->assertStatus(200)
+            ->assertJsonCount(10, 'data')
+            ->assertJsonPath('data.0.title', 'Task 15')
+            ->assertJsonPath('data.9.title', 'Task 6')
+            ->assertJsonPath('meta.current_page', 1)
+            ->assertJsonPath('meta.per_page', 10)
+            ->assertJsonPath('meta.total', 15)
+            ->assertJsonPath('meta.last_page', 2);
+    }
+
+    public function test_index_respects_per_page_query_parameter(): void
+    {
+        $user = User::factory()->create();
+
+        for ($i = 1; $i <= 12; $i++) {
+            $user->tasks()->create([
+                'title' => "Task {$i}",
+            ]);
+        }
+
+        $this->getJson('/api/tasks?per_page=5&page=2')
+            ->assertStatus(200)
+            ->assertJsonCount(5, 'data')
+            ->assertJsonPath('meta.current_page', 2)
+            ->assertJsonPath('meta.per_page', 5)
+            ->assertJsonPath('meta.total', 12)
+            ->assertJsonPath('meta.last_page', 3);
+    }
+
+    public function test_index_filters_by_status(): void
+    {
+        $user = User::factory()->create();
+        $user->tasks()->create(['title' => 'Pending Task', 'status' => 'pending']);
+        $completedTask = $user->tasks()->create(['title' => 'Completed Task', 'status' => 'completed']);
+        $user->tasks()->create(['title' => 'In Progress Task', 'status' => 'in_progress']);
+
+        $this->getJson('/api/tasks?status=completed')
+            ->assertStatus(200)
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $completedTask->id)
+            ->assertJsonPath('data.0.status', 'completed');
+    }
+
+    public function test_index_filters_by_priority(): void
+    {
+        $user = User::factory()->create();
+        $user->tasks()->create(['title' => 'Low Task', 'priority' => 'low']);
+        $highTask = $user->tasks()->create(['title' => 'High Task', 'priority' => 'high']);
+        $user->tasks()->create(['title' => 'Medium Task', 'priority' => 'medium']);
+
+        $this->getJson('/api/tasks?priority=high')
+            ->assertStatus(200)
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $highTask->id)
+            ->assertJsonPath('data.0.priority', 'high');
+    }
+
+    public function test_index_eager_loads_user_relation_without_n_plus_one(): void
+    {
+        $users = User::factory()->count(5)->create();
+
+        foreach ($users as $index => $user) {
+            $user->tasks()->create([
+                'title' => "User Task {$index}",
+            ]);
+        }
+
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+
+        $response = $this->getJson('/api/tasks');
+        $queries = DB::getQueryLog();
+
+        DB::disableQueryLog();
+
+        $response->assertStatus(200)
+            ->assertJsonCount(5, 'data')
+            ->assertJsonStructure([
+                'data' => [
+                    '*' => [
+                        'id',
+                        'user_id',
+                        'title',
+                        'user' => ['id', 'name', 'email'],
+                    ],
+                ],
+            ]);
+
+        $this->assertCount(3, $queries);
+    }
+
+    public function test_index_returns_422_for_invalid_query_parameters(): void
+    {
+        $this->getJson('/api/tasks?status=invalid')
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['status']);
+
+        $this->getJson('/api/tasks?priority=urgent')
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['priority']);
+
+        $this->getJson('/api/tasks?per_page=0')
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['per_page']);
+
+        $this->getJson('/api/tasks?per_page=101')
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['per_page']);
+
+        $this->getJson('/api/tasks?per_page=abc')
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['per_page']);
+
+        $this->getJson('/api/tasks?status=')
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['status']);
+    }
+
+    public function test_index_includes_pagination_metadata_and_links(): void
+    {
+        $user = User::factory()->create();
+
+        for ($i = 1; $i <= 3; $i++) {
+            $user->tasks()->create(['title' => "Meta Task {$i}"]);
+        }
+
+        $this->getJson('/api/tasks?per_page=2')
+            ->assertStatus(200)
+            ->assertJsonStructure([
+                'data',
+                'links' => ['first', 'last', 'prev', 'next'],
+                'meta' => ['current_page', 'from', 'last_page', 'links', 'path', 'per_page', 'to', 'total'],
+            ])
+            ->assertJsonPath('meta.total', 3)
+            ->assertJsonPath('meta.per_page', 2)
+            ->assertJsonPath('meta.last_page', 2);
     }
 }

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\IndexTaskRequest;
 use App\Http\Requests\StoreTaskRequest;
 use App\Http\Requests\UpdateTaskRequest;
 use App\Http\Resources\TaskResource;
@@ -17,9 +18,20 @@ class TaskController extends Controller
     /**
      * Display a listing of the tasks.
      */
-    public function index(): AnonymousResourceCollection
+    public function index(IndexTaskRequest $request): AnonymousResourceCollection
     {
-        $tasks = Task::with('user')->latest()->get();
+        $validated = $request->validated();
+        $perPage = (int) ($validated['per_page'] ?? 10);
+        $sortDirection = $validated['sort_direction'] ?? 'desc';
+
+        $tasks = Task::query()
+            ->with('user')
+            ->when($validated['status'] ?? null, fn ($query, string $status) => $query->where('status', $status))
+            ->when($validated['priority'] ?? null, fn ($query, string $priority) => $query->where('priority', $priority))
+            ->orderBy('created_at', $sortDirection)
+            ->orderBy('id', $sortDirection)
+            ->paginate($perPage)
+            ->withQueryString();
 
         return TaskResource::collection($tasks);
     }
