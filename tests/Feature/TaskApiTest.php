@@ -37,7 +37,6 @@ class TaskApiTest extends TestCase
         $user = User::factory()->create();
 
         $response = $this->postJson('/api/tasks', [
-            'user_id' => $user->id,
             'title' => 'New Task',
             'description' => 'Create via API',
             'status' => 'in_progress',
@@ -125,5 +124,116 @@ class TaskApiTest extends TestCase
 
         $this->deleteJson('/api/tasks/999999')
             ->assertStatus(404);
+    }
+
+    public function test_store_fails_when_title_is_empty(): void
+    {
+        User::factory()->create();
+
+        $this->postJson('/api/tasks', [
+            'title' => '',
+        ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['title']);
+    }
+
+    public function test_store_fails_when_title_exceeds_255_characters(): void
+    {
+        User::factory()->create();
+
+        $this->postJson('/api/tasks', [
+            'title' => str_repeat('a', 256),
+        ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['title']);
+    }
+
+    public function test_store_fails_when_status_is_invalid(): void
+    {
+        User::factory()->create();
+
+        $this->postJson('/api/tasks', [
+            'title' => 'Valid Title',
+            'status' => 'archived',
+        ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['status']);
+    }
+
+    public function test_store_fails_when_priority_is_invalid(): void
+    {
+        User::factory()->create();
+
+        $this->postJson('/api/tasks', [
+            'title' => 'Valid Title',
+            'priority' => 'urgent',
+        ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['priority']);
+    }
+
+    public function test_store_fails_when_due_date_is_invalid(): void
+    {
+        User::factory()->create();
+
+        $this->postJson('/api/tasks', [
+            'title' => 'Valid Title',
+            'due_date' => 'not-a-valid-date',
+        ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['due_date']);
+    }
+
+    public function test_update_fails_with_invalid_data(): void
+    {
+        $user = User::factory()->create();
+        $task = $user->tasks()->create([
+            'title' => 'Initial Title',
+        ]);
+
+        $this->putJson("/api/tasks/{$task->id}", [
+            'title' => '',
+            'status' => 'invalid_status',
+            'priority' => 'invalid_priority',
+            'due_date' => 'invalid-date',
+        ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['title', 'status', 'priority', 'due_date']);
+
+        $this->assertDatabaseHas('tasks', [
+            'id' => $task->id,
+            'title' => 'Initial Title',
+        ]);
+    }
+
+    public function test_client_cannot_set_or_change_task_ownership_via_user_id(): void
+    {
+        $serverUser = User::factory()->create();
+        $otherUser = User::factory()->create();
+
+        $createResponse = $this->postJson('/api/tasks', [
+            'user_id' => $otherUser->id,
+            'title' => 'Ownership Check',
+        ]);
+
+        $createResponse->assertStatus(201)
+            ->assertJsonPath('data.user_id', $serverUser->id)
+            ->assertJsonPath('data.user.id', $serverUser->id);
+
+        $taskId = $createResponse->json('data.id');
+
+        $this->putJson("/api/tasks/{$taskId}", [
+            'user_id' => $otherUser->id,
+            'title' => 'Updated Ownership Check',
+        ])
+            ->assertStatus(200)
+            ->assertJsonPath('data.user_id', $serverUser->id)
+            ->assertJsonPath('data.user.id', $serverUser->id);
+
+        $this->assertDatabaseHas('tasks', [
+            'id' => $taskId,
+            'user_id' => $serverUser->id,
+            'title' => 'Updated Ownership Check',
+        ]);
     }
 }

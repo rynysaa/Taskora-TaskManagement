@@ -3,10 +3,12 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\StoreTaskRequest;
+use App\Http\Requests\UpdateTaskRequest;
 use App\Http\Resources\TaskResource;
 use App\Models\Task;
+use App\Models\User;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Http\Response;
 
@@ -25,9 +27,12 @@ class TaskController extends Controller
     /**
      * Store a newly created task in storage.
      */
-    public function store(Request $request): JsonResponse
+    public function store(StoreTaskRequest $request): JsonResponse
     {
-        $task = Task::create($this->validateTask($request))
+        $user = $request->user() ?? User::query()->orderBy('id')->firstOrFail();
+
+        $task = $user->tasks()
+            ->create($request->validated())
             ->refresh()
             ->load('user');
 
@@ -49,9 +54,9 @@ class TaskController extends Controller
     /**
      * Update the specified task in storage.
      */
-    public function update(Request $request, Task $task): TaskResource
+    public function update(UpdateTaskRequest $request, Task $task): TaskResource
     {
-        $task->update($this->validateTask($request, isUpdate: true));
+        $task->update($request->validated());
         $task->load('user');
 
         return new TaskResource($task);
@@ -65,24 +70,5 @@ class TaskController extends Controller
         $task->delete();
 
         return response()->noContent();
-    }
-
-    /**
-     * Validate incoming task attributes for store and update requests.
-     *
-     * @return array<string, mixed>
-     */
-    private function validateTask(Request $request, bool $isUpdate = false): array
-    {
-        $presence = $isUpdate ? ['sometimes', 'required'] : ['required'];
-
-        return $request->validate([
-            'user_id' => [...$presence, 'integer', 'exists:users,id'],
-            'title' => [...$presence, 'string', 'max:255'],
-            'description' => ['nullable', 'string'],
-            'status' => ['sometimes', 'required', 'string', 'max:255'],
-            'priority' => ['sometimes', 'required', 'string', 'max:255'],
-            'due_date' => ['nullable', 'date'],
-        ]);
     }
 }
